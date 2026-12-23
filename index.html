@@ -1,0 +1,568 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101114">
+<title>Local Player</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0;
+  background:#101114;
+  color:#f3f3f5;
+  font:16px system-ui,-apple-system,sans-serif
+}
+main{
+  max-width:680px;
+  margin:auto;
+  padding:24px 18px 40px
+}
+header,.line,.controls{
+  display:flex;
+  align-items:center;
+  gap:12px
+}
+header{
+  justify-content:space-between;
+  margin-bottom:22px
+}
+h1{
+  font-size:25px;
+  margin:0;
+  letter-spacing:-1px
+}
+button{
+  font:inherit;
+  color:inherit;
+  background:#26282e;
+  border:0;
+  border-radius:12px;
+  padding:11px 16px;
+  cursor:pointer;
+  touch-action:manipulation
+}
+button:focus-visible,input:focus-visible{
+  outline:2px solid #9baeff;
+  outline-offset:3px
+}
+button:disabled{
+  opacity:.4;
+  cursor:default
+}
+.primary{
+  background:#a9baff;
+  color:#151b31;
+  font-weight:700
+}
+.player{
+  background:#1b1d23;
+  border:1px solid #30323a;
+  border-radius:24px;
+  padding:20px
+}
+.art{
+  width:min(52vw,210px);
+  aspect-ratio:1;
+  margin:0 auto 18px;
+  border-radius:16px;
+  display:grid;
+  place-items:center;
+  background:linear-gradient(140deg,#46578c,#22283d 65%,#151820);
+  overflow:hidden;
+  font-size:66px;
+  color:#c4d0ff
+}
+.art img{
+  width:100%;
+  height:100%;
+  object-fit:cover
+}
+.track{
+  text-align:center;
+  overflow-wrap:anywhere
+}
+#title{
+  font-size:22px;
+  font-weight:700
+}
+#artist{
+  color:#a8aab5;
+  margin-top:4px;
+  font-size:14px
+}
+.seek{
+  width:100%;
+  margin:20px 0 0;
+  accent-color:#a9baff
+}
+.times{
+  display:flex;
+  justify-content:space-between;
+  color:#a8aab5;
+  font-size:12px;
+  font-variant-numeric:tabular-nums
+}
+.controls{
+  justify-content:center;
+  margin:12px 0 4px;
+  gap:8px
+}
+.controls button{
+  padding:10px;
+  min-width:42px;
+  background:transparent;
+  font-size:21px
+}
+.controls #play{
+  background:#a9baff;
+  color:#151b31;
+  border-radius:50%;
+  width:58px;
+  height:58px;
+  font-size:24px
+}
+.controls button.active{
+  color:#a9baff;
+  background:#30394f
+}
+.volume{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:10px;
+  color:#a8aab5;
+  font-size:13px;
+  margin-top:14px
+}
+.volume input{
+  width:130px;
+  accent-color:#a9baff
+}
+h2{
+  font-size:19px;
+  margin:24px 0 8px
+}
+.song{
+  display:flex;
+  align-items:center;
+  border-bottom:1px solid #2b2d34;
+  gap:6px
+}
+.song button{background:transparent}
+.song .pick{
+  flex:1;
+  min-width:0;
+  text-align:left;
+  display:flex;
+  align-items:center;
+  gap:12px
+}
+.song .name{
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap
+}
+.song.current{
+  color:#b6c4ff;
+  background:#202637;
+  border-radius:10px
+}
+.song .remove{
+  font-size:16px;
+  color:#a8aab5
+}
+.muted,#status{
+  color:#a8aab5;
+  font-size:14px
+}
+#status{
+  min-height:20px;
+  margin-top:12px
+}
+input[type=file]{display:none}
+.empty{
+  padding:18px 0;
+  color:#a8aab5
+}
+button:hover{filter:brightness(1.13)}
+@media(max-width:380px){
+  main{padding:16px 10px}
+  .controls{gap:2px}
+  .controls button{min-width:36px}
+}
+</style>
+</head>
+
+<body>
+<main>
+<header>
+  <h1>Local Player</h1>
+  <button class="primary" id="import">＋ Import MP3</button>
+  <input id="files" type="file" accept="audio/mpeg,.mp3" multiple>
+</header>
+
+<section class="player">
+  <div class="art" id="art">♫</div>
+
+  <div class="track">
+    <div id="title">Nothing playing</div>
+    <div id="artist">Import a song to start</div>
+  </div>
+
+  <input id="seek" class="seek" type="range"
+    min="0" max="1000" value="0" aria-label="Seek">
+
+  <div class="times">
+    <span id="elapsed">0:00</span>
+    <span id="duration">0:00</span>
+  </div>
+
+  <div class="controls">
+    <button id="shuffle" aria-label="Shuffle" aria-pressed="false" title="Shuffle">⤨</button>
+    <button id="prev" aria-label="Previous" title="Previous">⏮</button>
+    <button id="play" aria-label="Play" title="Play">▶</button>
+    <button id="next" aria-label="Next" title="Next">⏭</button>
+    <button id="repeat" aria-label="Repeat off" aria-pressed="false" title="Repeat off">↻</button>
+  </div>
+
+  <div class="volume">
+    <label for="volume">Volume</label>
+    <input id="volume" type="range"
+      min="0" max="1" step="0.01" value="1">
+  </div>
+</section>
+
+<div id="status" role="status"></div>
+<h2>Library <span class="muted" id="count"></span></h2>
+<div id="library"></div>
+<audio id="audio" preload="metadata"></audio>
+</main>
+
+<script>
+'use strict';
+
+const $=id=>document.getElementById(id);
+const audio=$('audio');
+
+let db;
+let songs=[];
+let current=null;
+let url=null;
+let shuffle=false;
+let repeat=false;
+let busy=false;
+
+const status=s=>$('status').textContent=s;
+
+function openDB(){
+  return new Promise((resolve,reject)=>{
+    const r=indexedDB.open('local-mp3-player',1);
+
+    r.onupgradeneeded=()=>{
+      r.result.createObjectStore('songs',{
+        keyPath:'id',
+        autoIncrement:true
+      });
+    };
+
+    r.onsuccess=()=>resolve(r.result);
+    r.onerror=()=>reject(r.error);
+    r.onblocked=()=>reject(Error('Database blocked'));
+  });
+}
+
+function store(mode,fn){
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction('songs',mode);
+    let result;
+    const req=fn(tx.objectStore('songs'));
+
+    if(req)req.onsuccess=()=>{result=req.result};
+
+    tx.oncomplete=()=>resolve(result);
+    tx.onerror=()=>reject(tx.error);
+    tx.onabort=()=>reject(tx.error||Error('Storage failed'));
+  });
+}
+
+async function refresh(){
+  songs=await store('readonly',s=>s.getAll());
+  render();
+}
+
+function render(){
+  const list=$('library');
+  list.replaceChildren();
+  $('count').textContent=`(${songs.length})`;
+
+  if(!songs.length){
+    const p=document.createElement('div');
+    p.className='empty';
+    p.textContent='Your library is empty. Import MP3 files above.';
+    list.append(p);
+  }
+
+  for(const s of songs){
+    const row=document.createElement('div');
+    row.className='song'+(s.id===current?' current':'');
+
+    const pick=document.createElement('button');
+    pick.className='pick';
+    pick.setAttribute('aria-label','Play '+s.name);
+
+    const icon=document.createElement('span');
+    icon.textContent=s.id===current&&!audio.paused?'♫':'▶';
+
+    const name=document.createElement('span');
+    name.className='name';
+    name.textContent=s.name;
+
+    pick.append(icon,name);
+    pick.onclick=()=>select(s.id);
+
+    const del=document.createElement('button');
+    del.className='remove';
+    del.textContent='×';
+    del.title='Remove from library';
+    del.setAttribute('aria-label','Remove '+s.name);
+    del.onclick=()=>remove(s);
+
+    row.append(pick,del);
+    list.append(row);
+  }
+}
+
+function time(n){
+  if(!Number.isFinite(n))return '0:00';
+  n=Math.floor(n);
+  return Math.floor(n/60)+':'+String(n%60).padStart(2,'0');
+}
+
+function update(){
+  const d=audio.duration||0;
+  $('seek').value=d?Math.round(audio.currentTime/d*1000):0;
+  $('elapsed').textContent=time(audio.currentTime);
+  $('duration').textContent=time(d);
+}
+
+function controls(){
+  const playing=!audio.paused;
+  $('play').textContent=playing?'Ⅱ':'▶';
+  $('play').setAttribute('aria-label',playing?'Pause':'Play');
+  $('play').title=playing?'Pause':'Play';
+  render();
+}
+
+async function play(){
+  try{
+    await audio.play();
+    status('');
+  }catch(e){
+    status('Tap play to start audio.');
+  }
+}
+
+function select(id,autoplay=true){
+  const s=songs.find(x=>x.id===id);
+  if(!s)return;
+
+  audio.pause();
+  if(url)URL.revokeObjectURL(url);
+
+  current=id;
+  url=URL.createObjectURL(s.blob);
+  audio.src=url;
+
+  $('title').textContent=s.name;
+  $('artist').textContent='Local MP3';
+
+  update();
+  render();
+
+  if(autoplay)play();
+}
+
+function step(dir){
+  if(!songs.length)return;
+
+  let i=songs.findIndex(s=>s.id===current);
+
+  if(shuffle&&songs.length>1){
+    let j;
+    do{
+      j=Math.floor(Math.random()*songs.length);
+    }while(j===i);
+    i=j;
+  }else{
+    i=(i+dir+songs.length)%songs.length;
+  }
+
+  select(songs[i].id);
+}
+
+async function remove(s){
+  if(!confirm('Remove “'+s.name+'” from this player?'))return;
+
+  try{
+    await store('readwrite',t=>t.delete(s.id));
+
+    if(current===s.id){
+      audio.pause();
+      audio.removeAttribute('src');
+      audio.load();
+
+      if(url)URL.revokeObjectURL(url);
+
+      url=null;
+      current=null;
+
+      $('title').textContent='Nothing playing';
+      $('artist').textContent='Import a song to start';
+
+      update();
+    }
+
+    await refresh();
+    status('Removed from library.');
+  }catch(e){
+    status('Could not remove song.');
+  }
+}
+
+$('import').onclick=()=>$('files').click();
+
+$('files').onchange=async e=>{
+  if(busy)return;
+
+  const files=[...e.target.files];
+  e.target.value='';
+
+  if(!files.length)return;
+
+  busy=true;
+  $('import').disabled=true;
+  let added=0;
+
+  try{
+    if(!db)throw Error('Storage unavailable');
+
+    for(const f of files){
+      if(!/\.mp3$/i.test(f.name)&&f.type!=='audio/mpeg')continue;
+
+      status('Saving '+f.name+'…');
+
+      await store('readwrite',s=>s.add({
+        name:f.name.replace(/\.mp3$/i,''),
+        blob:f
+      }));
+
+      added++;
+    }
+
+    await refresh();
+
+    status('Saved '+added+' track'+(added===1?'':'s')+' locally.');
+
+    if(current===null&&songs.length){
+      select(songs[0].id,false);
+    }
+
+  }catch(e){
+    if(db)await refresh().catch(()=>{});
+    status('Storage failed after '+added+' tracks. Check available space and browser storage settings.');
+  }finally{
+    busy=false;
+    $('import').disabled=false;
+  }
+};
+
+$('play').onclick=()=>{
+  if(current===null){
+    if(songs.length)select(songs[0].id);
+    return;
+  }
+
+  if(audio.paused)play();
+  else audio.pause();
+};
+
+$('prev').onclick=()=>{
+  if(audio.currentTime>3){
+    audio.currentTime=0;
+    return;
+  }
+  step(-1);
+};
+
+$('next').onclick=()=>step(1);
+
+$('shuffle').onclick=()=>{
+  shuffle=!shuffle;
+  $('shuffle').classList.toggle('active',shuffle);
+  $('shuffle').setAttribute('aria-pressed',shuffle);
+};
+
+$('repeat').onclick=()=>{
+  repeat=!repeat;
+  $('repeat').classList.toggle('active',repeat);
+  $('repeat').setAttribute('aria-pressed',repeat);
+  $('repeat').setAttribute('aria-label','Repeat '+(repeat?'on':'off'));
+  $('repeat').title='Repeat '+(repeat?'on':'off');
+};
+
+$('seek').oninput=e=>{
+  if(Number.isFinite(audio.duration)){
+    audio.currentTime=Number(e.target.value)/1000*audio.duration;
+  }
+  update();
+};
+
+$('volume').oninput=e=>{
+  audio.volume=Number(e.target.value);
+};
+
+audio.ontimeupdate=update;
+audio.ondurationchange=update;
+audio.onplay=controls;
+audio.onpause=controls;
+
+audio.onended=()=>{
+  if(repeat){
+    audio.currentTime=0;
+    play();
+  }else{
+    step(1);
+  }
+};
+
+audio.onerror=()=>status('Unable to play this file. Try another MP3.');
+
+if('mediaSession' in navigator){
+  try{
+    navigator.mediaSession.setActionHandler('play',()=>{
+      if(current!==null)play();
+    });
+
+    navigator.mediaSession.setActionHandler('pause',()=>audio.pause());
+    navigator.mediaSession.setActionHandler('nexttrack',()=>step(1));
+    navigator.mediaSession.setActionHandler('previoustrack',()=>step(-1));
+  }catch(e){}
+}
+
+(async()=>{
+  try{
+    db=await openDB();
+    await refresh();
+
+    if(songs.length)select(songs[0].id,false);
+  }catch(e){
+    status('Local storage unavailable. Enable browser storage and reload.');
+    $('import').disabled=true;
+  }
+})();
+</script>
+</body>
+</html>
