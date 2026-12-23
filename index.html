@@ -313,15 +313,6 @@ input[type=file] {
       min="0" max="1" step="0.01" value="1">
   </div>
 
-<details class="fx"><summary>Audio settings</summary>
-<label>EQ preset <select id="preset"><option value="flat">Flat</option><option value="bass">Bass</option><option value="vocal">Vocal</option><option value="treble">Treble</option><option value="custom">Custom</option></select></label>
-<div class="eq" id="eq"></div>
-<label>Bass boost <input id="bass" type="range" min="0" max="12" step="1" value="0"><output id="bassVal">0 dB</output></label>
-<label><input type="checkbox" id="normalize"> Gentle loudness compression</label>
-<label>Crossfade <select id="fade"><option value="0">Off</option><option value="2">2 seconds</option><option value="4">4 seconds</option><option value="8">8 seconds</option></select></label>
-<label>Speed <select id="speed"><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label>
-<label><input type="checkbox" id="visualOn" checked> Visualizer</label>
-<button id="resetFx">Reset audio settings</button></details>
 <canvas id="visual" width="600" height="80" aria-label="Audio frequency visualizer"></canvas>
 </section>
 
@@ -348,47 +339,22 @@ let url = null;
 let shuffle = false;
 let repeat = false;
 let busy = false;
-let ctx, filters=[], bassNode, compressor, analyser, master, source;
-const freqs=[32,64,125,250,500,1000,2000,4000,8000,16000];
-const presets={flat:[0,0,0,0,0,0,0,0,0,0],bass:[6,5,3,1,0,0,0,0,0,0],vocal:[-3,-2,-1,1,3,4,3,1,0,-1],treble:[0,0,0,0,0,1,2,3,4,4]};
+let ctx, analyser, source;
 function initAudio(){
  if(!ctx){
   const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
   ctx=new AC();source=ctx.createMediaElementSource(audio);
-  bassNode=ctx.createBiquadFilter();bassNode.type='lowshelf';bassNode.frequency.value=120;
-  source.connect(bassNode);let last=bassNode;
-  filters=freqs.map((f,i)=>{const n=ctx.createBiquadFilter();n.type='peaking';n.frequency.value=f;n.Q.value=1;last.connect(n);last=n;return n;});
-  compressor=ctx.createDynamicsCompressor();analyser=ctx.createAnalyser();analyser.fftSize=256;master=ctx.createGain();
-  last.connect(compressor);compressor.connect(analyser);analyser.connect(master);master.connect(ctx.destination);applyFx();drawVisual();
+  analyser=ctx.createAnalyser();analyser.fftSize=256;
+  source.connect(analyser);analyser.connect(ctx.destination);drawVisual();
  }
  if(ctx.state==='suspended')ctx.resume().catch(()=>{});
-}
-function applyFx(){
- if(!ctx)return;
- bassNode.gain.value=Number($('bass').value);
- filters.forEach((n,i)=>n.gain.value=Number($('eq'+i).value));
- compressor.ratio.value=$('normalize').checked?3:1;compressor.threshold.value=$('normalize').checked?-18:0;
- const boost=filters.reduce((sum,n)=>sum+Math.max(0,n.gain.value),0)+bassNode.gain.value;
- master.gain.value=Math.pow(10,-boost/20);
 }
 function drawVisual(){
  const c=$('visual'),g=c.getContext('2d'),data=new Uint8Array(analyser.frequencyBinCount);
  function frame(){g.clearRect(0,0,c.width,c.height);
- if($('visualOn').checked&&!audio.paused&&!document.hidden){analyser.getByteFrequencyData(data);g.fillStyle='#a9baff';for(let i=0;i<48;i++){const h=data[i]*c.height/255;g.fillRect(i*c.width/48,c.height-h,c.width/48-3,h);}}
+ if(!audio.paused&&!document.hidden){analyser.getByteFrequencyData(data);g.fillStyle='#a9baff';for(let i=0;i<48;i++){const h=data[i]*c.height/255;g.fillRect(i*c.width/48,c.height-h,c.width/48-3,h);}}
  requestAnimationFrame(frame);}frame();
 }
-freqs.forEach((f,i)=>{
- const l=document.createElement('label');l.textContent=f>=1000?(f/1000)+'k':f+' Hz';
- const v=document.createElement('input');v.type='range';v.min=-12;v.max=12;v.step=1;v.value=0;v.id='eq'+i;
- const o=document.createElement('output');o.textContent='0 dB';
- v.oninput=()=>{o.textContent=v.value+' dB';$('preset').value='custom';applyFx();};l.append(v,o);$('eq').append(l);
-});
-$('preset').onchange=()=>{const p=presets[$('preset').value];if(!p)return;p.forEach((v,i)=>{const e=$('eq'+i);e.value=v;e.nextSibling.textContent=v+' dB';});applyFx();};
-$('bass').oninput=()=>{$('bassVal').textContent=$('bass').value+' dB';applyFx();};
-$('normalize').onchange=applyFx;
-$('speed').onchange=()=>{audio.playbackRate=Number($('speed').value);};
-$('visualOn').onchange=()=>{$('visual').style.display=$('visualOn').checked?'block':'none';};
-$('resetFx').onclick=()=>{$('preset').value='flat';$('preset').onchange();$('bass').value=0;$('bass').oninput();$('normalize').checked=false;$('fade').value=0;$('speed').value=1;$('speed').onchange();applyFx();};
 
 const status = s => $('status').textContent = s;
 
@@ -526,7 +492,6 @@ function controls() {
 async function play() {
   try {
     initAudio();
-    audio.playbackRate=Number($('speed').value);
     await audio.play();
     status('');
   } catch (e) {
@@ -544,7 +509,6 @@ function select(id, autoplay = true) {
     return;
   }
 
-  cancelOverlap();
   audio.pause();
 
   if (url) URL.revokeObjectURL(url);
@@ -723,33 +687,10 @@ $('volume').oninput = e => {
   audio.volume = Number(e.target.value);
 };
 
-let overlap=null;
-function cancelOverlap(){
- if(!overlap)return;
- const o=overlap;overlap=null;clearInterval(o.timer);o.el.pause();o.el.removeAttribute('src');o.node.disconnect();URL.revokeObjectURL(o.url);
-}
-function maybeFade(){
- const seconds=Number($('fade').value);
- if(!seconds||!ctx||overlap||repeat||shuffle||audio.paused||!Number.isFinite(audio.duration)||songs.length<2)return;
- const remaining=(audio.duration-audio.currentTime)/audio.playbackRate;
- if(remaining>seconds||remaining<=0)return;
- const i=songs.findIndex(s=>s.id===current),next=songs[(i+1)%songs.length];if(!next||next.id===current)return;
- const el=new Audio(),u=URL.createObjectURL(next.blob);el.src=u;el.playbackRate=audio.playbackRate;
- const node=ctx.createMediaElementSource(el),gain=ctx.createGain();gain.gain.value=0;node.connect(gain);gain.connect(bassNode);
- const o={el,url:u,node,gain,id:next.id,timer:null};overlap=o;
- el.play().catch(()=>{if(overlap===o)cancelOverlap();});
- const start=ctx.currentTime,oldVol=audio.volume;
- o.timer=setInterval(()=>{
-  if(overlap!==o)return;
-  const t=Math.min(1,(ctx.currentTime-start)/Math.max(.1,remaining));
-  gain.gain.value=t;audio.volume=oldVol*(1-t);
-  if(t>=1){clearInterval(o.timer);overlap=null;audio.volume=oldVol;select(next.id,false);audio.currentTime=el.currentTime;play();el.pause();node.disconnect();gain.disconnect();URL.revokeObjectURL(u);}
- },40);
-}
-audio.ontimeupdate=()=>{update();maybeFade();};
+audio.ontimeupdate=update;
 audio.ondurationchange = update;
 audio.onplay = controls;
-audio.onpause = ()=>{if(overlap){cancelOverlap();audio.volume=Number($('volume').value);}controls();};
+audio.onpause = controls;
 
 audio.onended = () => {
   if (repeat) {
