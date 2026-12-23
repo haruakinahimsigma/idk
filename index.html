@@ -307,12 +307,6 @@ input[type=file] {
 
   </div>
 
-  <div class="volume">
-    <label for="volume">Volume</label>
-    <input id="volume" type="range"
-      min="0" max="1" step="0.01" value="1">
-  </div>
-
 <canvas id="visual" width="600" height="80" aria-label="Audio frequency visualizer"></canvas>
 </section>
 
@@ -339,13 +333,13 @@ let url = null;
 let shuffle = false;
 let repeat = false;
 let busy = false;
-let ctx, analyser, source;
+let ctx, analyser, source, gain;
 function initAudio(){
  if(!ctx){
   const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
   ctx=new AC();source=ctx.createMediaElementSource(audio);
   analyser=ctx.createAnalyser();analyser.fftSize=256;
-  source.connect(analyser);analyser.connect(ctx.destination);drawVisual();
+  gain=ctx.createGain();gain.gain.value=0.25;source.connect(analyser);analyser.connect(gain);gain.connect(ctx.destination);drawVisual();
  }
  if(ctx.state==='suspended')ctx.resume().catch(()=>{});
 }
@@ -492,7 +486,7 @@ function controls() {
 async function play() {
   try {
     initAudio();
-    audio.volume=Number($('volume').value);
+    audio.volume=ctx?1:0.25;
     await audio.play();
     status('');
   } catch (e) {
@@ -684,9 +678,7 @@ $('seek').oninput = e => {
   update();
 };
 
-$('volume').oninput = e => {
-  audio.volume = Number(e.target.value);
-};
+
 
 audio.ontimeupdate=update;
 audio.ondurationchange = update;
@@ -731,7 +723,6 @@ document.addEventListener('keydown', e => {
   if(e.target.matches('input, button, textarea, select')||e.ctrlKey||e.metaKey||e.altKey)return;
   if(e.code==='ArrowRight'){e.preventDefault();$('next').click();return;}
   if(e.code==='ArrowLeft'){e.preventDefault();$('prev').click();return;}
-  if(e.code==='ArrowUp'||e.code==='ArrowDown'){e.preventDefault();$('volume').value=Math.max(0,Math.min(1,Number($('volume').value)+(e.code==='ArrowUp'?0.05:-0.05)));$('volume').oninput({target:$('volume')});return;}
 
   if (e.code === 'Space') {
     e.preventDefault();
