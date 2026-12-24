@@ -163,9 +163,14 @@ button:disabled {
 }
 
 .volume input {
-  width: 110px;
-  accent-color: #bbbbbb;
+  flex: 1;
+  max-width: 240px;
+  min-width: 0;
+  accent-color: #a9baff;
+  cursor: pointer;
 }
+.volume button { padding: 4px; font-size: 18px; }
+#volumePercent { min-width: 36px; font-variant-numeric: tabular-nums; }
 
 h2 {
   margin: 28px 0 10px;
@@ -307,7 +312,12 @@ input[type=file] {
 
   </div>
 
-<canvas id="visual" width="600" height="80" aria-label="Audio frequency visualizer"></canvas>
+<div class="volume">
+    <button id="mute" aria-label="Mute" title="Mute">🔊</button>
+    <input id="volume" type="range" min="0" max="100" value="25" aria-label="Volume">
+    <span id="volumePercent">25%</span>
+  </div>
+  <canvas id="visual" width="600" height="80" aria-label="Audio frequency visualizer"></canvas>
 </section>
 
 <div id="status" role="status"></div>
@@ -339,7 +349,7 @@ function initAudio(){
   const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
   ctx=new AC();source=ctx.createMediaElementSource(audio);
   analyser=ctx.createAnalyser();analyser.fftSize=256;
-  gain=ctx.createGain();gain.gain.value=0.25;source.connect(analyser);analyser.connect(gain);gain.connect(ctx.destination);drawVisual();
+  gain=ctx.createGain();gain.gain.value=Number($('volume').value)/100;source.connect(analyser);analyser.connect(gain);gain.connect(ctx.destination);drawVisual();
  }
  if(ctx.state==='suspended')ctx.resume().catch(()=>{});
 }
@@ -349,6 +359,24 @@ function drawVisual(){
  if(!audio.paused&&!document.hidden){analyser.getByteFrequencyData(data);g.fillStyle='#a9baff';for(let i=0;i<48;i++){const h=data[i]*c.height/255;g.fillRect(i*c.width/48,c.height-h,c.width/48-3,h);}}
  requestAnimationFrame(frame);}frame();
 }
+
+let previousVolume=25;
+function setVolume(v){
+ v=Math.max(0,Math.min(100,Number(v)));
+ $('volume').value=v;
+ $('volumePercent').textContent=v+'%';
+ $('mute').textContent=v===0?'🔇':'🔊';
+ $('mute').setAttribute('aria-label',v===0?'Unmute':'Mute');
+ $('mute').title=v===0?'Unmute':'Mute';
+ if(gain)gain.gain.value=v/100;
+ else audio.volume=v/100;
+}
+$('volume').oninput=e=>setVolume(e.target.value);
+$('mute').onclick=()=>{
+ const v=Number($('volume').value);
+ if(v>0){previousVolume=v;setVolume(0);}
+ else setVolume(previousVolume||25);
+};
 
 const status = s => $('status').textContent = s;
 
@@ -486,7 +514,7 @@ function controls() {
 async function play() {
   try {
     initAudio();
-    audio.volume=ctx?1:0.25;
+    audio.volume=ctx?1:Number($('volume').value)/100;
     await audio.play();
     status('');
   } catch (e) {
