@@ -314,8 +314,8 @@ input[type=file] {
 
 <div class="volume">
     <button id="mute" aria-label="Mute" title="Mute">🔊</button>
-    <input id="volume" type="range" min="0" max="100" value="25" aria-label="Volume">
-    <span id="volumePercent">25%</span>
+    <input id="volume" type="range" min="0" max="100" value="16" aria-label="Volume">
+    <span id="volumePercent">16%</span>
   </div>
   <canvas id="visual" width="600" height="80" aria-label="Audio frequency visualizer"></canvas>
 </section>
@@ -360,7 +360,7 @@ function drawVisual(){
  requestAnimationFrame(frame);}frame();
 }
 
-let previousVolume=25;
+let previousVolume=16;
 function setVolume(v){
  v=Math.max(0,Math.min(100,Number(v)));
  $('volume').value=v;
@@ -375,7 +375,7 @@ $('volume').oninput=e=>setVolume(e.target.value);
 $('mute').onclick=()=>{
  const v=Number($('volume').value);
  if(v>0){previousVolume=v;setVolume(0);}
- else setVolume(previousVolume||25);
+ else setVolume(previousVolume||16);
 };
 
 const status = s => $('status').textContent = s;
